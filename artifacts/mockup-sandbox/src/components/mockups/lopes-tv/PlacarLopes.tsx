@@ -913,7 +913,14 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
 
   // Loop de Autoplay
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (slides.length === 0) {
+      if (!loading && onFinishedCycle) {const t = setTimeout(onFinishedCycle, 0); return () => clearTimeout(t);}
+      return;
+    }
+    if (slides.length === 1 && slides[0]?.type !== "reconhecimento") {
+      if (onFinishedCycle) { const t = setTimeout(onFinishedCycle, INTERVAL); return () => clearTimeout(t); }
+      return;
+    }
     const currentType = slides[slideIdx]?.type;
     // Se for o slide de reconhecimento, o tempo de permanência é gerido dentro do próprio componente de cada indivíduo
     if (currentType === "reconhecimento") return;
@@ -930,7 +937,7 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
       }
     }, INTERVAL);
     return () => clearInterval(t);
-  }, [slideIdx, goTo, slides, onFinishedCycle, loadData]);
+  }, [slideIdx, goTo, slides, onFinishedCycle, loadData, loading]);
 
   // Suporte para Setinhas (Manual Override)
   useEffect(() => {
@@ -1132,3 +1139,4 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
     </>
   );
 }
+

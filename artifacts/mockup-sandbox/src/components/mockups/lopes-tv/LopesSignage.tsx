@@ -11,10 +11,14 @@ import capaReuniaoGeralPodio from "@/assets/capas/capa-reuniao-geral-podio.png";
 import { AvisosTV } from "./AvisosTV";
 import { avisoService } from "@/services/avisoService";
 import type { Aviso } from "@/types/aviso";
+import { CampaignPlayer } from "@/campaign/CampaignPlayer";
+import { programForCycle } from "@/campaign/model";
+import { useCampaignProgram } from "@/campaign/useCampaignProgram";
+import { Gift } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Screen = "streaming" | "player" | "timer" | "placar" | "cultura" | "automix" | "avisos";
+type Screen = "streaming" | "player" | "timer" | "placar" | "cultura" | "automix" | "avisos" | "campaign";
 type Theme = "dark" | "light";
 
 const FALLBACK_GRADIENTS: Record<string, string> = {
@@ -97,9 +101,9 @@ const GLOBAL_CSS = `
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, currentScreen }: {
+function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, currentScreen, seasonal }: {
   theme: Theme; onThemeToggle: () => void; onBack?: () => void;
-  activeUnit: string; unidades: Unidade[]; onNav: (s: Screen) => void; currentScreen: Screen;
+  activeUnit: string; unidades: Unidade[]; onNav: (s: Screen) => void; currentScreen: Screen; seasonal: boolean;
 }) {
   const unit = unidades.find(u => u.id === activeUnit);
   const grad = unit ? (FALLBACK_GRADIENTS[unit.id] || "linear-gradient(135deg,#333,#111)") : "";
@@ -127,7 +131,7 @@ function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, cur
   };
 
   return (
-    <nav style={{
+    <nav className="lopes-tv-nav" style={{
       position: "sticky", top: 0, zIndex: 100,
       backdropFilter: "blur(24px)",
       background: theme === "dark" ? "rgba(10,10,15,.97)" : "rgba(242,244,247,.97)",
@@ -142,7 +146,7 @@ function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, cur
         </button>
       )}
       <img
-        src={theme === "dark" ? logoBranca : logoPreta}
+        src={theme === "dark" && !seasonal ? logoBranca : logoPreta}
         alt="Lopes"
         onClick={() => onNav("streaming")}
         style={{ height: 28, objectFit: "contain", cursor: "pointer", transition: "opacity 200ms ease" }}
@@ -150,13 +154,14 @@ function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, cur
         onMouseLeave={e => { (e.currentTarget as HTMLElement).style.opacity = "1"; }}
       />
 
-      <div style={{ display: "flex", gap: 20, alignItems: "center" }}>
-        {(["streaming", "timer", "placar", "avisos", "automix"] as Screen[]).map(s => {
+      <div className="lopes-tv-nav-links" style={{ display: "flex", gap: 20, alignItems: "center" }}>
+        {(["streaming", "timer", "placar", "avisos", "campaign", "automix"] as Screen[]).map(s => {
           const labels: Record<string, string> = { 
             streaming: "Sinalização", 
             timer: "Temporizador", 
             placar: "Placar",
             avisos: "Avisos",
+            campaign: "Campanhas",
             automix: "Automático"
           };
           const icons: Record<string, React.ReactNode> = { 
@@ -164,6 +169,7 @@ function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, cur
             timer: <Icons.Timer size={16} />, 
             placar: <Icons.Rocket size={16} />,
             avisos: <span style={{ fontSize: 16 }}>📢</span>,
+            campaign: <Gift size={16} />,
             automix: <Icons.Play size={16} />
           };
           const isAct = currentScreen === s || (currentScreen === "player" && s === "streaming");
@@ -506,7 +512,7 @@ function ScreenPlayer({ imoveis, config, initialPropId, onBack, onFinishedCycle 
       return arr;
     }
     return [];
-  }, [isPlaylistMode, imoveis, singleProp]);
+  }, [isPlaylistMode, imoveis, singleProp, avisosList]);
 
   const [idx, setIdx] = useState(0);
   const [fading, setFading] = useState(false);
@@ -522,9 +528,12 @@ function ScreenPlayer({ imoveis, config, initialPropId, onBack, onFinishedCycle 
   }, []);
 
   useEffect(() => {
-    if (!autoRot || slides.length <= 1) {
+    if (slides.length === 0 && onFinishedCycle) {
+      const t = setTimeout(onFinishedCycle, 0); return () => clearTimeout(t);
+    }
+    if ((!autoRot && !onFinishedCycle) || slides.length <= 1) {
       // Se não há rotação (apenas 1 slide), precisamos ainda assim avisar que finalizou depois do tempo
-      if (slides.length === 1 && onFinishedCycle && autoRot) {
+      if (slides.length === 1 && onFinishedCycle) {
         const fallbackT = setTimeout(() => onFinishedCycle(), interval * 1000);
         return () => clearTimeout(fallbackT);
       }
@@ -873,11 +882,18 @@ function QuickConfigModal({ config, onClose, onSave }: { config: SignageSettings
 
 export function LopesSignage() {
   const [screen, setScreen] = useState<Screen>("streaming");
-  const [automixState, setAutomixState] = useState<"player" | "placar">("player");
+  const [automixState, setAutomixState] = useState<"player" | "placar" | "campaign">("player");
   const [theme, setTheme] = useState<Theme>("dark");
   
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [activeUnit, setActiveUnit] = useState("");
+  const {program, theme: seasonalTheme} = useCampaignProgram(activeUnit);
+  const [cycle, setCycle] = useState(0);
+  const cycleProgram = programForCycle(program, cycle);
+  const hasCampaign = cycleProgram.length > 0;
+  const finishPlayer = useCallback(() => setAutomixState("placar"), []);
+  const finishCampaign = useCallback(() => {setCycle(c => c + 1); setAutomixState("player");}, []);
+  const finishPlacar = useCallback(() => {if (hasCampaign) setAutomixState("campaign"); else finishCampaign();}, [hasCampaign, finishCampaign]);
   
   const [imoveis, setImoveis] = useState<Imovel[]>([]);
   const [config, setConfig] = useState<SignageSettings | null>(null);
@@ -892,6 +908,7 @@ export function LopesSignage() {
   useEffect(() => {
     if (screen === "automix") {
       setAutomixState("player");
+      setCycle(0);
     }
   }, [screen]);
 
@@ -973,7 +990,7 @@ export function LopesSignage() {
       {loading ? (
         loadingSpinner
       ) : (
-        <div className={`ds-root ds-${theme}`}>
+        <div className={`ds-root ds-${theme}${seasonalTheme === "christmas" ? " season-christmas" : ""}`}>
           <Navbar
             theme={theme}
             onThemeToggle={toggleTheme}
@@ -982,6 +999,7 @@ export function LopesSignage() {
             unidades={unidades}
             onNav={s => setScreen(s)}
             currentScreen={screen}
+            seasonal={seasonalTheme === "christmas"}
           />
           
           {screen === "streaming" && config && <ScreenStreaming imoveis={imoveis} onOpen={handleOpenProp} config={config} />}
@@ -994,14 +1012,16 @@ export function LopesSignage() {
               config={config} 
               initialPropId={null} 
               onBack={() => setScreen("streaming")}
-              onFinishedCycle={() => setAutomixState("placar")}
+              onFinishedCycle={finishPlayer}
             />
           )}
           {screen === "automix" && config && automixState === "placar" && (
             <div className="screen-enter" style={{ height: "calc(100vh - 68px)", overflow: "hidden" }}>
-              <PlacarLopes activeUnitId={activeUnit} onFinishedCycle={() => setAutomixState("player")} standalone={false} />
+              <PlacarLopes activeUnitId={activeUnit} onFinishedCycle={finishPlacar} standalone={false} />
             </div>
           )}
+          {screen === "automix" && automixState === "campaign" && <CampaignPlayer program={cycleProgram} onFinishedCycle={finishCampaign} />}
+          {screen === "campaign" && <CampaignPlayer program={program} />}
           {screen === "timer"     && config && <ScreenTimer config={config} onUpdate={(c) => setConfig(c)} />}
           {screen === "placar"    && <div className="screen-enter" style={{ height: "calc(100vh - 68px)", overflow: "hidden" }}><PlacarLopes activeUnitId={activeUnit} /></div>}
           {screen === "avisos"    && <div className="screen-enter" style={{ height: "calc(100vh - 68px)", overflow: "hidden" }}><AvisosTV activeUnitId={activeUnit} /></div>}
@@ -1011,3 +1031,4 @@ export function LopesSignage() {
     </>
   );
 }
+

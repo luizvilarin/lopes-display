@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AdminPanel } from "@/components/mockups/lopes-tv/AdminPanel";
 import { PlacarAdmin } from "@/components/mockups/lopes-tv/PlacarAdmin";
+import { CampaignAdmin } from "@/campaign/CampaignAdmin";
+import { Gift } from "lucide-react";
 import { AvisosAdmin } from "@/components/mockups/lopes-tv/AvisosAdmin";
 import { placarService } from "@/services/placarService";
 import logoBranca from "@/assets/logo-branca.png";
@@ -12,7 +14,7 @@ type UnifiedSection =
   // Placar Sections
   | "metas" | "pvenda" | "rankings" | "reconhecimento" | "pessoas" | "progressao" | "cultura"
   // Signage Sections
-  | "imoveis" | "avisos" | "ofertao" | "display"
+  | "imoveis" | "avisos" | "campanhas" | "ofertao" | "display"
   // System
   | "senha";
 
@@ -53,6 +55,7 @@ export function UnifiedAdmin() {
       items: [
         { id: "imoveis",  label: "Produtos",       icon: <Icons.Home /> },
         { id: "avisos",   label: "Avisos & Telões", icon: <span style={{ fontSize: 16 }}>📢</span> },
+        { id: "campanhas", label: "Campanha Natal", icon: <Gift size={18} /> },
         { id: "ofertao",  label: "Temporizador",   icon: <Icons.Timer /> },
         { id: "display",  label: "Config. TV",     icon: <Icons.TV /> },
       ]
@@ -66,6 +69,7 @@ export function UnifiedAdmin() {
   ];
 
   const renderSection = () => {
+    if (section === "campanhas") return <CampaignAdmin activeUnitId={activeUnitId} />;
     if (section === "avisos") {
       return <AvisosAdmin activeUnitId={activeUnitId} />;
     }
@@ -262,3 +266,4 @@ function SecuritySection() {
     </div>
   );
 }
+

@@ -1,0 +1,24 @@
+/* Scoped to the optional seasonal class. No global override of existing screens. */
+.ds-root.season-christmas.ds-dark {
+  --bg:#180d0f; --bg2:#2c1418; --bg3:#42171f; --bg4:#59242b;
+  --text:#fff3e7; --text2:#f1dccb; --text3:#c6a79e; --border:#64303a; --border2:#452128;
+}
+.ds-root.season-christmas.ds-light {
+  --bg:#fff1e5; --bg2:#fffaf5; --bg3:#f5e1d4; --bg4:#fce8dc;
+  --text:#18100f; --text2:#463330; --text3:#73514d; --border:#e7c6b8; --border2:#f0d7cb;
+}
+.ds-root.season-christmas > nav {
+  background:#fff1e5 !important; color:#18100f; border-bottom:4px solid #b50017 !important;
+  --text:#18100f; --text2:#513936; --text3:#73514d;
+}
+.ds-root.season-christmas > nav .btn-ghost { background:#f5dbd0; border-color:#ead2c5; color:#422020; }
+.ds-root.season-christmas .placar-root {background:radial-gradient(ellipse at 30% 50%,#451722 0%,#15090d 75%) !important;}
+.season-label {font-size:11px; font-weight:800; letter-spacing:.1em; color:#a70016; white-space:nowrap;}
+.campaign-player {position:relative; display:grid; place-items:center; width:100%; height:calc(100vh - 68px); background:#0d0709; overflow:hidden;}
+.campaign-player img {width:100%;height:100%;object-fit:contain;}
+.campaign-progress {position:absolute;bottom:0;left:0;width:100%;height:4px;background:#d6001c;transform-origin:left;animation:campaign-fill linear both;}
+@keyframes campaign-fill {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.campaign-empty {height:calc(100vh - 68px);display:grid;place-items:center;color:#f5d5c9;background:#180d0f;font-size:24px;}
+
+@media(max-width:1400px){.lopes-tv-nav{gap:12px!important;padding:0 16px!important}.lopes-tv-nav-links{gap:12px!important}.lopes-tv-nav-links .btn{font-size:12px!important;gap:4px!important}}
+@media(max-width:1050px){.lopes-tv-nav-links{overflow-x:auto;min-width:0;flex-shrink:1}.lopes-tv-nav-links .btn{white-space:nowrap}}
