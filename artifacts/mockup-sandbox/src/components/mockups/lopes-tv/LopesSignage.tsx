@@ -8,6 +8,7 @@ import { placarService, type Imovel, type SignageSettings } from "@/services/pla
 import type { Unidade, Pessoa } from "@/types/placar";
 import { Icons } from "@/components/common/Icons";
 import { AvisosTV } from "./AvisosTV";
+import { adminSession } from "@/services/adminSession";
 import { useAvisos } from "@/hooks/useAvisos";
 import { CampaignPlayer } from "@/campaign/CampaignPlayer";
 import { programForCycle } from "@/campaign/model";
@@ -108,24 +109,15 @@ function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, cur
   const initial = unit ? unit.nome.substring(0,2).toUpperCase() : "LP";
 
   const handleAdminBtn = async () => {
-    const isLogged = localStorage.getItem("lopes_admin_logged") === "true";
-    if (isLogged) {
-      window.location.href = "/admin";
-    } else {
-      const pin = window.prompt("Insira o PIN de administrador:");
-      if (!pin) return;
-      try {
-        const dbPin = await placarService.getAdminPin();
-        if (pin === dbPin) {
-          localStorage.setItem("lopes_admin_logged", "true");
-          window.location.href = "/admin";
-        } else {
-          alert("PIN Incorreto");
-        }
-      } catch (e) {
-        alert("Erro ao validar o PIN. Verifique a rede.");
+    try {
+      const {authorized}=await adminSession.status();
+      if(!authorized){
+        const pin=window.prompt("Insira o PIN de administrador:");
+        if(!pin)return;
+        await adminSession.login(pin);
       }
-    }
+      window.location.href="/admin";
+    }catch(e){alert(e instanceof Error?e.message:"Erro ao validar o PIN.");}
   };
 
   return (
@@ -1004,5 +996,6 @@ export function LopesSignage() {
     </>
   );
 }
+
 
 

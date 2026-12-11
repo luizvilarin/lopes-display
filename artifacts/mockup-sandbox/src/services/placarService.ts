@@ -1459,17 +1459,6 @@ export const placarService = {
     }
   },
 
-  // ─── Admin Auth PIN ───────────────────────────────────────────────────────
-  getAdminPin: async (): Promise<string> => {
-    const { data, error } = await supabase.from("admin_auth").select("pin").limit(1);
-    if (error) throw error;
-    return data && data.length > 0 ? data[0].pin : "2025";
-  },
-  saveAdminPin: async (newPin: string): Promise<void> => {
-    const { error } = await supabase.from("admin_auth").update({ pin: newPin }).eq("id", 1);
-    if (error) throw error;
-  },
-
   // ─── Progressão de Carreira ───────────────────────────────────────────────
   getProgressoes: async () => {
     const { data, error } = await supabase
@@ -1497,3 +1486,4 @@ export const placarService = {
 
 // Manter export dbService temporariamente caso haja alguma outra referência antiga
 export const dbService = placarService;
+

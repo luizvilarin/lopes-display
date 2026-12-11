@@ -330,7 +330,7 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
       </div>
 
       {/* Grid / Lista de Avisos Cadastrados */}
-      <p style={{ color: "rgba(255,255,255,.65)", fontSize: 13, marginBottom: 14 }}>Para criar, editar ou excluir avisos, entre com a conta de marketing na aba Campanha Natal.</p>
+      <p style={{ color: "rgba(255,255,255,.65)", fontSize: 13, marginBottom: 14 }}>Os avisos são administrados com o mesmo PIN do painel.</p>
       {loadError && <div role="alert" style={{ color: "#ffb4b4", padding: 12, background: "#421923", borderRadius: 8, marginBottom: 14 }}>{loadError}</div>}
       {loading ? (
         <div style={{ padding: 40, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Carregando avisos...</div>
@@ -832,4 +832,5 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
     </div>
   );
 }
+
 

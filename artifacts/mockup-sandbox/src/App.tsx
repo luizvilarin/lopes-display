@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { adminSession } from "@/services/adminSession";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ProfileSelection } from "@/components/mockups/lopes-tv/ProfileSelection";
 import { UnifiedAdmin } from "@/pages/UnifiedAdmin";
@@ -5,10 +7,15 @@ import { LopesSignage } from "@/components/mockups/lopes-tv/LopesSignage";
 
 // Protected Route Wrapper for Admin
 function AdminRoute({ children }: { children: React.ReactNode }) {
-  const isLogged = localStorage.getItem("lopes_admin_logged") === "true";
-  if (!isLogged) {
-    return <Navigate to="/" replace />;
-  }
+  const [state,setState]=useState<"loading"|"authorized"|"denied">("loading");
+  useEffect(()=>{
+    let live=true;
+    adminSession.status().then(({authorized})=>{if(live)setState(authorized?"authorized":"denied");})
+      .catch(()=>{if(live)setState("denied");});
+    return()=>{live=false;};
+  },[]);
+  if(state==="loading")return <div style={{background:"#0A0A0F",color:"#fff",height:"100vh",display:"grid",placeItems:"center"}}>Verificando acesso…</div>;
+  if(state==="denied")return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -55,3 +62,4 @@ function App() {
 }
 
 export default App;
+

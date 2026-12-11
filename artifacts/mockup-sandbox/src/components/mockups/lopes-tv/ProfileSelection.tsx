@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import logoBranca from "@/assets/logo-branca.png";
 import faviconLopes from "@/assets/favicon-lopes.png";
+import { adminSession } from "@/services/adminSession";
 import { placarService } from "@/services/placarService";
 import type { Unidade } from "@/types/placar";
 import { PinPad } from "@/components/common/PinPad";
@@ -63,16 +64,10 @@ export function ProfileSelection() {
     setValidating(true);
     setPinErr("");
     try {
-      const dbPin = await placarService.getAdminPin();
-      if (submittedPin === dbPin) {
-        localStorage.setItem("lopes_admin_logged", "true");
-        navigate("/admin");
-      } else {
-        setPinErr("PIN Incorreto");
-      }
+      await adminSession.login(submittedPin);
+      navigate("/admin");
     } catch (err) {
-      console.error("Erro ao validar PIN:", err);
-      setPinErr("Erro na rede. Tente de novo.");
+      setPinErr(err instanceof Error ? err.message : "Não foi possível validar o PIN.");
     } finally {
       setValidating(false);
     }
@@ -286,3 +281,4 @@ export function ProfileSelection() {
     </div>
   );
 }
+

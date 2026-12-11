@@ -1,19 +1,14 @@
 import {useEffect,useState,type FormEvent} from "react";
-import {Gift,Plus,CalendarDays,ImagePlus,Monitor,Save,LogOut} from "lucide-react";
-import {supabase} from "@/lib/supabase";
-import {loadCampaigns,saveCampaign,saveItem,uploadArtwork} from "./service";
+import {Gift,Plus,CalendarDays,ImagePlus,Monitor,Save} from "lucide-react";
+import {loadCampaignsAdmin,saveCampaign,saveItem,uploadArtwork} from "./service";
 import {UNITS,brInput,fromBrInput,itemStatus,validWindow,type Campaign,type CampaignItem} from "./model";
 import "./campaign-admin.css";
 
 const dateField=(label:string,value:string,onChange:(v:string)=>void)=>
   <label>{label}<input type="datetime-local" value={brInput(value)} onChange={e=>onChange(fromBrInput(e.target.value))} required/></label>;
 const errorMessage=(e:unknown)=>e && typeof e==="object" && "message" in e ? String(e.message) : String(e);
-const isAdmin= (user: {app_metadata?:Record<string,unknown>}|null|undefined)=>user?.app_metadata?.lopes_campaign_admin===true;
 
 export function CampaignAdmin({activeUnitId}:{activeUnitId:string}) {
-  const [authorized,setAuthorized]=useState(false);
-  const [checking,setChecking]=useState(true);
-  const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false); const [message,setMessage]=useState("");const [error,setError]=useState(false);
   const [campaigns,setCampaigns]=useState<Campaign[]>([]);const [items,setItems]=useState<CampaignItem[]>([]);
   const [selected,setSelected]=useState<Campaign|null>(null);const [draft,setDraft]=useState<CampaignItem|null>(null);
@@ -23,29 +18,17 @@ export function CampaignAdmin({activeUnitId}:{activeUnitId:string}) {
   const feedback=(s:string,fail=false)=>{setMessage(s);setError(fail);};
   useEffect(()=>{setUnit(activeUnitId);},[activeUnitId]);
   useEffect(()=>{
-    let live=true;
-    void supabase.auth.getSession().then(({data})=>{if(live){setAuthorized(isAdmin(data.session?.user));setChecking(false);}});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(live){setAuthorized(isAdmin(session?.user));setChecking(false);}});
-    return ()=>{live=false;subscription.unsubscribe();};
-  },[]);
-  useEffect(()=>{
     if(!file){setPreview("");return;}
     const url=URL.createObjectURL(file);setPreview(url);return ()=>URL.revokeObjectURL(url);
   },[file]);
   async function refresh(id?:string){
-    const data=await loadCampaigns();setCampaigns(data.campaigns);setItems(data.items);
+    const data=await loadCampaignsAdmin();setCampaigns(data.campaigns);setItems(data.items);
     setSelected(data.campaigns.find(c=>c.id===id)??data.campaigns[0]??null);
   }
   useEffect(()=>{
-    if(!authorized){setSelected(null);setItems([]);setCampaigns([]);return;}
-    setBusy(true);refresh().catch(e=>feedback("Não foi possível carregar campanhas. Confira a migração e a conexão. "+errorMessage(e),true)).finally(()=>setBusy(false));
-  },[authorized]);
-  async function login(e:FormEvent){e.preventDefault();setBusy(true);feedback("");
-    try{const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;
-      if(!isAdmin(data.user)){await supabase.auth.signOut();throw new Error("Sua conta não tem acesso ao módulo de campanhas.");}
-      setPassword("");
-    }catch(e){feedback(errorMessage(e),true);}finally{setBusy(false);}
-  }
+    setBusy(true);
+    refresh().catch(e=>feedback("Não foi possível carregar campanhas. "+errorMessage(e),true)).finally(()=>setBusy(false));
+  },[]);
   async function persistCampaign(e:FormEvent){e.preventDefault();if(!selected||busy)return;
     if(!selected.title.trim()||!Number.isInteger(selected.position)||selected.position<0||!Number.isInteger(selected.repeat_every_cycles)||selected.repeat_every_cycles<1||selected.repeat_every_cycles>10||!validWindow(selected.starts_at,selected.ends_at)||!validWindow(selected.theme_starts_at,selected.theme_ends_at)){feedback("Confira o título e os dois períodos.",true);return;}
     setBusy(true);try{await saveCampaign({...selected,title:selected.title.trim()});await refresh(selected.id);feedback("Configuração salva. As TVs consultam a programação a cada 30 segundos.");}
@@ -69,14 +52,8 @@ export function CampaignAdmin({activeUnitId}:{activeUnitId:string}) {
   const patch=(p:Partial<Campaign>)=>setSelected(c=>c?{...c,...p}:c);
   const change=(p:Partial<CampaignItem>)=>setDraft(d=>d?{...d,...p}:d);
   return <div className="campaign-admin">
-    <header><div><h1>Campanha Natal</h1><p>Identidade sazonal e programação comercial das TVs, sem alterar o placar.</p></div>{authorized&&<button className="ca-secondary" onClick={()=>void supabase.auth.signOut()}><LogOut size={16}/> Sair da sessão</button>}</header>
+    <header><div><h1>Campanha Natal</h1><p>Identidade sazonal e programação comercial das TVs, sem alterar o placar.</p></div></header>
     {message&&<p role={error?"alert":"status"} className={error?"ca-error":"ca-success"}>{message}</p>}
-    {checking?<p aria-live="polite">Verificando acesso…</p>:!authorized?<form className="ca-login ca-panel" onSubmit={login}>
-      <h2>Gerenciamento de campanhas</h2><p>Entre com a conta de marketing autorizada para publicar nas quatro unidades.</p>
-      <label>E-mail<input required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Senha<input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-      <button className="ca-primary" disabled={busy}>Entrar</button>
-    </form>:<>
       <div className="ca-toolbar"><label>Campanha<select value={selected?.id??""} onChange={e=>{setSelected(campaigns.find(c=>c.id===e.target.value)??null);setDraft(null);setFile(null);}}>
         <option value="">Selecione</option>{selected&&!campaigns.some(c=>c.id===selected.id)&&<option value={selected.id}>Nova campanha (rascunho)</option>}
         {campaigns.map(c=><option value={c.id} key={c.id}>{c.title}</option>)}</select></label>
@@ -119,6 +96,6 @@ export function CampaignAdmin({activeUnitId}:{activeUnitId:string}) {
           <div className="ca-thumbnail">{i.image_url?<img src={i.image_url} alt=""/>:<ImagePlus size={26}/>}</div><div className="ca-item-title"><strong>{i.title}</strong><small>{i.kind==="internal"?"Interna Lopes":"Empreendimento"} · {i.units.length===0?"Todas as unidades":i.units.map(id=>UNITS.find(u=>u.id===id)?.name??id).join(", ")}</small><small>{brInput(i.starts_at).replace("T"," ")} até {brInput(i.ends_at).replace("T"," ")}</small></div><div className="ca-item-meta"><span className="ca-tag">{itemStatus(i,selected)}</span><small>{i.duration_seconds}s · Ordem {i.position}</small><span>Editar</span></div>
         </button>)}</div>
       </>}
-    </>}
   </div>;
 }
+

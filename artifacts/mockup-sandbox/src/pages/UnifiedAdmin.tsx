@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AdminPanel } from "@/components/mockups/lopes-tv/AdminPanel";
 import { PlacarAdmin } from "@/components/mockups/lopes-tv/PlacarAdmin";
 import { CampaignAdmin } from "@/campaign/CampaignAdmin";
 import { Gift } from "lucide-react";
 import { AvisosAdmin } from "@/components/mockups/lopes-tv/AvisosAdmin";
-import { placarService } from "@/services/placarService";
+import { adminSession } from "@/services/adminSession";
 import logoBranca from "@/assets/logo-branca.png";
 import faviconLopes from "@/assets/favicon-lopes.png";
 import { Icons } from "@/components/common/Icons";
@@ -121,9 +121,9 @@ export function UnifiedAdmin() {
             <span style={{ fontSize: 13, fontFamily: "'Barlow',sans-serif", fontWeight: 600, color: "#fff" }}>admin</span>
           </div>
           <button 
-            onClick={() => {
-              localStorage.removeItem("lopes_admin_logged");
-              navigate("/");
+            onClick={async () => {
+              try {await adminSession.logout();localStorage.removeItem("lopes_admin_logged");navigate("/");}
+              catch(e){alert(e instanceof Error?e.message:"Não foi possível encerrar a sessão.");}
             }} 
             style={{ background: "transparent", color: "#E30613", border: "1px solid rgba(227,6,19,0.3)", padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "'Barlow',sans-serif", textTransform: "uppercase" }}
           >
@@ -181,25 +181,9 @@ export function UnifiedAdmin() {
 }
 
 function SecuritySection() {
-  const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);
-
-  useEffect(() => {
-    const fetchPin = async () => {
-      try {
-        const pin = await placarService.getAdminPin();
-        setCurrentPin(pin);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchPin();
-  }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,8 +191,7 @@ function SecuritySection() {
     setSaving(true);
     setMsg(null);
     try {
-      await placarService.saveAdminPin(newPin.trim());
-      setCurrentPin(newPin.trim());
+      await adminSession.changePin(newPin.trim());
       setNewPin("");
       setMsg({ text: "PIN alterado com sucesso!", err: false });
     } catch (err) {
@@ -218,29 +201,16 @@ function SecuritySection() {
     }
   };
 
-  if (loading) {
-    return (
-      <div style={{ padding: 40, color: "#72788A" }}>Carregando informações de segurança...</div>
-    );
-  }
-
   return (
     <div style={{ padding: 40, maxWidth: 500 }}>
       <h1 style={{ fontSize: 28, fontFamily: "'Barlow', sans-serif", fontWeight: 800, marginBottom: 8 }}>Alterar PIN de Acesso</h1>
       <p style={{ color: "#72788A", fontSize: 14, marginBottom: 32 }}>A senha de administração protege a área de configurações e dados do painel.</p>
 
       <form onSubmit={handleSave} style={{ background: "#111118", padding: 24, borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)" }}>
-        <div style={{ marginBottom: 20 }}>
-          <label style={{ display: "block", fontSize: 12, textTransform: "uppercase", color: "#72788A", fontWeight: 700, marginBottom: 8, letterSpacing: "0.05em" }}>PIN Atual</label>
-          <div style={{ fontFamily: "monospace", fontSize: 16, background: "#1C1C24", padding: "12px 16px", borderRadius: 10, color: "#FFF", border: "1px solid rgba(255,255,255,0.05)", cursor: "not-allowed" }}>
-            {currentPin}
-          </div>
-        </div>
-
         <div style={{ marginBottom: 24 }}>
           <label style={{ display: "block", fontSize: 12, textTransform: "uppercase", color: "#72788A", fontWeight: 700, marginBottom: 8, letterSpacing: "0.05em" }}>Novo PIN</label>
           <input
-            type="text"
+            type="password" inputMode="numeric" minLength={4} maxLength={6} pattern="[0-9]{4,6}"
             placeholder="Digite o novo PIN"
             value={newPin}
             onChange={(e) => setNewPin(e.target.value)}
@@ -266,4 +236,5 @@ function SecuritySection() {
     </div>
   );
 }
+
 
