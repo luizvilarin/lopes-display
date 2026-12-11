@@ -713,9 +713,13 @@ export const placarService = {
     }
   },
 
-  getRankings: async (): Promise<(RankingEntry & { pessoa?: Pessoa })[]> => {
+  getRankings: async (periodoFilter?: string): Promise<(RankingEntry & { pessoa?: Pessoa })[]> => {
     // Busca sem .eq("ativo", true) para evitar timeout do planner do Supabase
-    const { data, error } = await supabase.from("ranking_entries").select(`*, pessoa:pessoas(id, nome, cargo, unidade_id, foto_url, ativo)`);
+    let query = supabase.from("ranking_entries").select(`*, pessoa:pessoas(id, nome, cargo, unidade_id, foto_url, ativo)`);
+    if (periodoFilter) {
+      query = query.eq("periodo", periodoFilter);
+    }
+    const { data, error } = await query;
     if (error) throw error;
     const all = data ?? [];
     return all.filter(r => r.ativo === true);
@@ -735,14 +739,21 @@ export const placarService = {
     if (error) throw error;
   },
 
-  // ─── Importação de Planilha Excel ─────────────────────────────────────────
+  // ─── Importação de Planilha Excel & Regras de Pódio ─────────────────────────
+  /**
+   * Na 3ª semana do mês (a partir do dia 15), o ranking mensal para de rodar
+   * na TV e é congelado para a surpresa da Reunião Geral / Pódio.
+   */
+  isWeek3OrLater: (): boolean => {
+    return new Date().getDate() >= 15;
+  },
   isWeek4: (): boolean => {
-    return new Date().getDate() >= 22;
+    return new Date().getDate() >= 15;
   },
 
   syncVendasFromCultura: async (): Promise<{ updated_corretores: number, updated_gestores: number, total_vgv: number }> => {
-    if (placarService.isWeek4()) {
-      throw new Error("Sincronização bloqueada: o resultado final está congelado para a surpresa do pódio (4ª Semana).");
+    if (placarService.isWeek3OrLater()) {
+      throw new Error("Sincronização bloqueada: o resultado final está congelado para a surpresa do pódio (a partir da 3ª Semana).");
     }
 
     try {

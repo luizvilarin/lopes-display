@@ -9,7 +9,10 @@ import capaRankingPastas from "@/assets/capas/capa-ranking-pastas.png";
 import capaPodio from "@/assets/capas/capa-podio.png";
 import capaDigital from "@/assets/capas/capa-digital.png";
 import capaSignature from "@/assets/capas/capa-signature.png";
+import capaReuniaoGeralPodio from "@/assets/capas/capa-reuniao-geral-podio.png";
 import { placarService } from "@/services/placarService";
+import { avisoService } from "@/services/avisoService";
+import type { Aviso } from "@/types/aviso";
 import type { Pasta, RankingPastaEntry, Pessoa, RankingEntry, ProgressaoCarreira } from "@/types/placar";
 import { SlideReconhecimento } from "./SlideReconhecimento";
 import { SlideProgressaoSignature } from "./SlideProgressaoSignature";
@@ -643,7 +646,7 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
       setLoading(true);
     }
     try {
-      const [config, pv, pastas, progressoes] = await Promise.all([
+      const [config, pv, pastas, progressoes, avisosAtivos] = await Promise.all([
         placarService.getConfig("lopes").catch(err => {
           console.error("Falha ao carregar config na TV:", err);
           return null;
@@ -659,6 +662,10 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
         placarService.getProgressoes().catch(err => {
           console.error("Falha ao carregar progressões na TV:", err);
           return [];
+        }),
+        avisoService.getAvisos(propActiveUnitId, true).catch(err => {
+          console.error("Falha ao carregar avisos na TV:", err);
+          return [] as Aviso[];
         })
       ]);
 
@@ -689,6 +696,28 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
             metaNum: Number(config.meta_mensal_valor),
             periodo: config.meta_mensal_periodo || "MÊS ATUAL",
             showBox: false,
+          });
+        }
+
+        // Slides Oficiais de Avisos & Comunicados (Gerenciados flexivelmente pelo Admin)
+        if (Array.isArray(avisosAtivos) && avisosAtivos.length > 0) {
+          avisosAtivos.forEach(aviso => {
+            generated.push({
+              id: `aviso-${aviso.id}`,
+              type: "capa",
+              category: "Metas Lopes",
+              title: aviso.titulo,
+              imageUrl: aviso.imagem_url
+            });
+          });
+        } else {
+          // Fallback garantido
+          generated.push({
+            id: "anuncio-reuniao-geral-podio",
+            type: "capa",
+            category: "Metas Lopes",
+            title: "Reunião Geral - Pódio Grupo Lopes",
+            imageUrl: capaReuniaoGeralPodio
           });
         }
 
@@ -793,12 +822,20 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
           }
         }
 
-        // Slide de Reconhecimento (Destaque do Mês - Padrão Ouro 100% Réplica) - ÚLTIMO SLIDE
-        const allRankings: RankingEntry[] = await placarService.getRankings().catch(() => []);
-        const corretoresMensais = allRankings.filter(r => r.tipo === "mensal" && r.categoria === "corretores");
-        const gestoresMensais = allRankings.filter(r => r.tipo === "mensal" && r.categoria === "gestores");
+        // Slide de Reconhecimento (Destaque do Mês Corrente)
+        // Filtra estritamente o mês atual para NUNCA exibir o resultado do mês anterior
+        const MESES_NOMES = [
+          "JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO",
+          "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"
+        ];
+        const currentPeriodStr = `${MESES_NOMES[new Date().getMonth()]} DE ${new Date().getFullYear()}`;
 
-        const isSurpriseWeek = placarService.isWeek4();
+        const allRankings: RankingEntry[] = await placarService.getRankings(currentPeriodStr).catch(() => []);
+        const corretoresMensais = allRankings.filter(r => r.tipo === "mensal" && r.categoria === "corretores" && r.periodo === currentPeriodStr);
+        const gestoresMensais = allRankings.filter(r => r.tipo === "mensal" && r.categoria === "gestores" && r.periodo === currentPeriodStr);
+
+        // A partir da 3ª semana (dia 15 em diante), o ranking para de rodar para manter o suspense do pódio
+        const isSurpriseWeek = placarService.isWeek3OrLater ? placarService.isWeek3OrLater() : (new Date().getDate() >= 15);
         const showRanking = config?.forcar_exibir_ranking ? true : !isSurpriseWeek;
 
         if (showRanking && (corretoresMensais.length > 0 || gestoresMensais.length > 0)) {

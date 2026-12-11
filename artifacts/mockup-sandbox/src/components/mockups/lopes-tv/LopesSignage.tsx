@@ -7,10 +7,14 @@ import { CulturaLopes } from "./CulturaLopes";
 import { placarService, type Imovel, type SignageSettings } from "@/services/placarService";
 import type { Unidade, Pessoa } from "@/types/placar";
 import { Icons } from "@/components/common/Icons";
+import capaReuniaoGeralPodio from "@/assets/capas/capa-reuniao-geral-podio.png";
+import { AvisosTV } from "./AvisosTV";
+import { avisoService } from "@/services/avisoService";
+import type { Aviso } from "@/types/aviso";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Screen = "streaming" | "player" | "timer" | "placar" | "cultura" | "automix";
+type Screen = "streaming" | "player" | "timer" | "placar" | "cultura" | "automix" | "avisos";
 type Theme = "dark" | "light";
 
 const FALLBACK_GRADIENTS: Record<string, string> = {
@@ -147,17 +151,19 @@ function Navbar({ theme, onThemeToggle, onBack, activeUnit, unidades, onNav, cur
       />
 
       <div style={{ display: "flex", gap: 20, alignItems: "center" }}>
-        {(["streaming", "timer", "placar", "automix"] as Screen[]).map(s => {
+        {(["streaming", "timer", "placar", "avisos", "automix"] as Screen[]).map(s => {
           const labels: Record<string, string> = { 
             streaming: "Sinalização", 
             timer: "Temporizador", 
             placar: "Placar",
+            avisos: "Avisos",
             automix: "Automático"
           };
           const icons: Record<string, React.ReactNode> = { 
             streaming: <Icons.TV size={16} />, 
             timer: <Icons.Timer size={16} />, 
             placar: <Icons.Rocket size={16} />,
+            avisos: <span style={{ fontSize: 16 }}>📢</span>,
             automix: <Icons.Play size={16} />
           };
           const isAct = currentScreen === s || (currentScreen === "player" && s === "streaming");
@@ -259,6 +265,50 @@ function ScreenStreaming({ imoveis, onOpen, config }: { imoveis: Imovel[]; onOpe
   return (
     <div className="screen-enter" style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 68px)", overflow: "hidden" }}>
       <div style={{ flex: 1, overflowY: "auto", padding: "24px 36px 32px" }}>
+        {/* Banner Oficial de Comunicado: Reunião Geral / Pódio Grupo Lopes */}
+        <div 
+          onClick={() => onOpen(null)} 
+          style={{
+            borderRadius: 20,
+            marginBottom: 24,
+            overflow: "hidden",
+            position: "relative",
+            cursor: "pointer",
+            border: "1px solid rgba(227,6,19,0.4)",
+            boxShadow: "0 10px 36px rgba(0,0,0,0.5), 0 0 24px rgba(227,6,19,0.18)",
+            height: 190,
+            background: "#08080C",
+            display: "flex",
+            alignItems: "center",
+            transition: "transform 250ms ease, box-shadow 250ms ease",
+          }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1.008)"; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1)"; }}
+        >
+          <img 
+            src={capaReuniaoGeralPodio} 
+            alt="Reunião Geral Pódio Grupo Lopes" 
+            style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%" }} 
+          />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(10,10,16,0.90) 0%, rgba(10,10,16,0.45) 45%, transparent 80%)" }} />
+          
+          <div style={{ position: "absolute", left: 32, top: "50%", transform: "translateY(-50%)", zIndex: 2 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+              <span style={{ background: "#E30613", color: "#fff", padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", fontFamily: "'Barlow',sans-serif" }}>COMUNICADO OFICIAL</span>
+              <span style={{ background: "rgba(255,255,255,0.15)", color: "#FFD700", padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 700, fontFamily: "'Barlow',sans-serif", backdropFilter: "blur(6px)" }}>AMANHÃ 07/10 · 08h30 · CRECI-GO</span>
+            </div>
+            <h2 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 900, fontSize: 32, color: "#fff", margin: 0, textShadow: "0 2px 10px rgba(0,0,0,0.9)", letterSpacing: "-.01em" }}>
+              REUNIÃO GERAL & PÓDIO UNIFICADO
+            </h2>
+            <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, margin: "4px 0 0", textShadow: "0 2px 6px rgba(0,0,0,0.8)" }}>
+              Exclusivo Time Lopes · Clique para reproduzir comunicado no telão da TV
+            </p>
+          </div>
+
+          <div style={{ position: "absolute", bottom: 20, right: 28, background: "rgba(0,0,0,0.75)", border: "1px solid rgba(255,255,255,0.2)", padding: "8px 18px", borderRadius: 9999, color: "#fff", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 8, backdropFilter: "blur(10px)" }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg> Exibir na TV
+          </div>
+        </div>
 
         {/* Hero banners (Estilo Netflix Widescreen) */}
         <div style={{ display: "grid", gridTemplateColumns: filtered.length === 1 ? "1fr" : "1fr 1fr", gap: 18, marginBottom: 28 }}>
@@ -366,12 +416,84 @@ function ScreenStreaming({ imoveis, onOpen, config }: { imoveis: Imovel[]; onOpe
 function ScreenPlayer({ imoveis, config, initialPropId, onBack, onFinishedCycle }: { imoveis: Imovel[]; config: SignageSettings; initialPropId: number | null; onBack: () => void; onFinishedCycle?: () => void; }) {
   const isPlaylistMode = initialPropId === null;
   const singleProp = initialPropId ? imoveis.find(p => p.id === initialPropId) : null;
+  const [avisosList, setAvisosList] = useState<Aviso[]>([]);
+
+  useEffect(() => {
+    if (isPlaylistMode) {
+      avisoService.getAvisos(config.unidade_id, true).then(setAvisosList).catch(() => {});
+    }
+  }, [isPlaylistMode, config.unidade_id]);
   
   const slides = useMemo(() => {
     if (isPlaylistMode) {
-      return imoveis.map(p => ({ type: "product", prop: p, url: p.banner_url || p.image_url, video: p.video_url }));
+      const list: Array<{
+        type: "product" | "anuncio";
+        prop: Imovel;
+        url?: string;
+        video?: string;
+      }> = [];
+
+      // 1. Avisos e Comunicados ativos configurados pelo usuário na ordem exata
+      if (avisosList.length > 0) {
+        avisosList.forEach(aviso => {
+          list.push({
+            type: "anuncio",
+            url: aviso.imagem_url,
+            prop: {
+              id: -999,
+              unidade_id: aviso.unidade_id || "Todas",
+              title: aviso.titulo,
+              tag: "COMUNICADO OFICIAL",
+              tag_color: "#E30613",
+              gradient: "linear-gradient(135deg,#1c1c24,#0f0f14)",
+              category: "Comunicado",
+              image_url: aviso.imagem_url,
+              gallery: [],
+              video_url: "",
+              ativo: true,
+              description: aviso.subtitulo || ""
+            }
+          });
+        });
+      } else {
+        // Fallback padrão do comunicado oficial da Reunião Geral de 07/10
+        list.push({
+          type: "anuncio",
+          url: capaReuniaoGeralPodio,
+          prop: {
+            id: -999,
+            unidade_id: "Todas",
+            title: "Reunião Geral & Pódio Grupo Lopes",
+            tag: "COMUNICADO OFICIAL",
+            tag_color: "#E30613",
+            gradient: "linear-gradient(135deg,#1c1c24,#0f0f14)",
+            category: "Comunicado",
+            image_url: capaReuniaoGeralPodio,
+            gallery: [],
+            video_url: "",
+            ativo: true,
+            description: "07/10 às 08h30 no CRECI-GO — Pódio Unificado Grupo Lopes."
+          }
+        });
+      }
+
+      imoveis.forEach(p => {
+        list.push({
+          type: "product",
+          prop: p,
+          url: p.banner_url || p.image_url,
+          video: p.video_url
+        });
+      });
+
+      return list;
     } else if (singleProp) {
-      const arr = [];
+      const arr: Array<{
+        type: "cover" | "gallery";
+        prop: Imovel;
+        url?: string;
+        video?: string;
+      }> = [];
       if (singleProp.video_url || singleProp.banner_url || singleProp.image_url || singleProp.gradient) {
         arr.push({ type: "cover", prop: singleProp, url: singleProp.banner_url || singleProp.image_url, video: singleProp.video_url });
       }
@@ -439,6 +561,19 @@ function ScreenPlayer({ imoveis, config, initialPropId, onBack, onFinishedCycle 
       );
     }
 
+    // Caso seja Anúncio/Comunicado Oficial em tela cheia limpa
+    if (currentSlide.type === "anuncio" && currentSlide.url) {
+      return (
+        <div style={{ position: "absolute", inset: 0, opacity: fading ? 0 : 1, transition: "opacity 450ms ease", background: "#050508", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <img 
+            src={currentSlide.url} 
+            alt={p.title} 
+            style={{ width: "100%", height: "100%", objectFit: "contain", objectPosition: "center" }} 
+          />
+        </div>
+      );
+    }
+
     // Caso seja imagem (Redimensionamento proporcional estilo Netflix)
     if (currentSlide.url) {
       return (
@@ -465,9 +600,13 @@ function ScreenPlayer({ imoveis, config, initialPropId, onBack, onFinishedCycle 
         {renderMedia()}
       </div>
 
-      {/* Vignet Overlay */}
-      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.40) 60%,rgba(0,0,0,.10) 100%)" }} />
-      <div style={{ position: "absolute", right: "8%", top: "10%", width: 420, height: 420, borderRadius: "50%", background: "radial-gradient(circle,rgba(255,255,255,.06) 0%,transparent 70%)", pointerEvents: "none" }} />
+      {/* Vignet Overlay (Apenas para produtos) */}
+      {currentSlide.type !== "anuncio" && (
+        <>
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.40) 60%,rgba(0,0,0,.10) 100%)" }} />
+          <div style={{ position: "absolute", right: "8%", top: "10%", width: 420, height: 420, borderRadius: "50%", background: "radial-gradient(circle,rgba(255,255,255,.06) 0%,transparent 70%)", pointerEvents: "none" }} />
+        </>
+      )}
 
       {/* Progress Bar */}
       {slides.length > 1 && (
@@ -482,28 +621,30 @@ function ScreenPlayer({ imoveis, config, initialPropId, onBack, onFinishedCycle 
         </div>
       )}
 
-      {/* Content Overlay */}
-      <div style={{ position: "absolute", inset: 0, padding: "60px 80px", display: "flex", alignItems: "center", justifyContent: "space-between", opacity: fading ? 0 : 1, transition: "opacity 450ms ease", zIndex: 5 }}>
-        <div style={{ maxWidth: 750 }}>
-          <div style={{ marginBottom: 18 }}>
-            <span style={{ display: "inline-block", padding: "5px 14px", borderRadius: 8, background: p.tag_color || "#E30613", color: "#fff", fontFamily: "'Barlow',sans-serif", fontWeight: 700, fontSize: 12, letterSpacing: ".14em", textTransform: "uppercase" }}>{p.tag}</span>
+      {/* Content Overlay (Apenas para produtos cadastrados) */}
+      {currentSlide.type !== "anuncio" && (
+        <div style={{ position: "absolute", inset: 0, padding: "60px 80px", display: "flex", alignItems: "center", justifyContent: "space-between", opacity: fading ? 0 : 1, transition: "opacity 450ms ease", zIndex: 5 }}>
+          <div style={{ maxWidth: 750 }}>
+            <div style={{ marginBottom: 18 }}>
+              <span style={{ display: "inline-block", padding: "5px 14px", borderRadius: 8, background: p.tag_color || "#E30613", color: "#fff", fontFamily: "'Barlow',sans-serif", fontWeight: 700, fontSize: 12, letterSpacing: ".14em", textTransform: "uppercase" }}>{p.tag}</span>
+            </div>
+            <h1 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 900, fontSize: "clamp(42px,6vw,78px)", color: "#F0F2F8", letterSpacing: "-.03em", lineHeight: .95, marginBottom: 14, textShadow: "0 4px 12px rgba(0,0,0,.4)" }}>{p.title}</h1>
+            
+            {p.description && (
+              <p style={{ color: "rgba(240,242,248,.80)", fontSize: "clamp(14px,1.5vw,18px)", lineHeight: 1.5, maxWidth: 600, marginBottom: 24, textShadow: "0 2px 4px rgba(0,0,0,.5)" }}>{p.description}</p>
+            )}
           </div>
-          <h1 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 900, fontSize: "clamp(42px,6vw,78px)", color: "#F0F2F8", letterSpacing: "-.03em", lineHeight: .95, marginBottom: 14, textShadow: "0 4px 12px rgba(0,0,0,.4)" }}>{p.title}</h1>
-          
-          {p.description && (
-            <p style={{ color: "rgba(240,242,248,.80)", fontSize: "clamp(14px,1.5vw,18px)", lineHeight: 1.5, maxWidth: 600, marginBottom: 24, textShadow: "0 2px 4px rgba(0,0,0,.5)" }}>{p.description}</p>
+
+          {p.qr_code_url && (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, background: "rgba(0,0,0,.4)", backdropFilter: "blur(12px)", padding: 24, borderRadius: 24, border: "1px solid rgba(255,255,255,.1)" }}>
+              <img src={p.qr_code_url} alt="QR Code Linktree" style={{ width: 180, height: 180, objectFit: "cover", borderRadius: 16 }} />
+              <div style={{ color: "#fff", fontFamily: "'DM Sans', sans-serif", fontSize: 14, fontWeight: 600, textAlign: "center" }}>
+                Acesse nossos<br />materiais digitais
+              </div>
+            </div>
           )}
         </div>
-
-        {p.qr_code_url && (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, background: "rgba(0,0,0,.4)", backdropFilter: "blur(12px)", padding: 24, borderRadius: 24, border: "1px solid rgba(255,255,255,.1)" }}>
-            <img src={p.qr_code_url} alt="QR Code Linktree" style={{ width: 180, height: 180, objectFit: "cover", borderRadius: 16 }} />
-            <div style={{ color: "#fff", fontFamily: "'DM Sans', sans-serif", fontSize: 14, fontWeight: 600, textAlign: "center" }}>
-              Acesse nossos<br />materiais digitais
-            </div>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Bottom Status Row */}
       {slides.length > 1 && (
@@ -836,7 +977,7 @@ export function LopesSignage() {
           <Navbar
             theme={theme}
             onThemeToggle={toggleTheme}
-            onBack={screen !== "streaming" && screen !== "placar" && screen !== "cultura" && screen !== "automix" ? () => setScreen("streaming") : undefined}
+            onBack={screen !== "streaming" && screen !== "placar" && screen !== "cultura" && screen !== "automix" && screen !== "avisos" ? () => setScreen("streaming") : undefined}
             activeUnit={activeUnit}
             unidades={unidades}
             onNav={s => setScreen(s)}
@@ -863,6 +1004,7 @@ export function LopesSignage() {
           )}
           {screen === "timer"     && config && <ScreenTimer config={config} onUpdate={(c) => setConfig(c)} />}
           {screen === "placar"    && <div className="screen-enter" style={{ height: "calc(100vh - 68px)", overflow: "hidden" }}><PlacarLopes activeUnitId={activeUnit} /></div>}
+          {screen === "avisos"    && <div className="screen-enter" style={{ height: "calc(100vh - 68px)", overflow: "hidden" }}><AvisosTV activeUnitId={activeUnit} /></div>}
           {screen === "cultura"   && <div className="screen-enter" style={{ height: "calc(100vh - 68px)", overflow: "hidden" }}><CulturaLopes activeUnitId={activeUnit} /></div>}
         </div>
       )}
