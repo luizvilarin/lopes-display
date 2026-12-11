@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { avisoService } from "@/services/avisoService";
-import type { Aviso } from "@/types/aviso";
+import { useAvisos } from "@/hooks/useAvisos";
 import logoBranca from "@/assets/logo-branca.png";
 
 interface AvisosTVProps {
@@ -9,28 +8,10 @@ interface AvisosTVProps {
 }
 
 export function AvisosTV({ activeUnitId, onFinishedCycle }: AvisosTVProps) {
-  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const { avisos, loading } = useAvisos(activeUnitId, "avisos");
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [fading, setFading] = useState(false);
-
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const list = await avisoService.getAvisos(activeUnitId === "Todas" ? undefined : activeUnitId, true);
-        setAvisos(list);
-      } catch (e) {
-        console.error("Erro ao carregar avisos na TV:", e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-
-    const handleUpdate = () => load();
-    window.addEventListener("lopes_avisos_updated", handleUpdate);
-    return () => window.removeEventListener("lopes_avisos_updated", handleUpdate);
-  }, [activeUnitId]);
+  useEffect(() => { if (currentIndex >= avisos.length) setCurrentIndex(0); }, [currentIndex, avisos.length]);
 
   const currentAviso = avisos[currentIndex] || avisos[0];
   const duracao = (currentAviso?.duracao_segundos || 8) * 1000;
@@ -69,6 +50,7 @@ export function AvisosTV({ activeUnitId, onFinishedCycle }: AvisosTVProps) {
   // Teclado (Setas para avançar/voltar)
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
+      if (!avisos.length) return;
       if (e.key === "ArrowRight") {
         goTo((currentIndex + 1) % avisos.length);
       } else if (e.key === "ArrowLeft") {
@@ -186,3 +168,4 @@ export function AvisosTV({ activeUnitId, onFinishedCycle }: AvisosTVProps) {
     </div>
   );
 }
+

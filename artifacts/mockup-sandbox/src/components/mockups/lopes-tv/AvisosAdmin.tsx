@@ -15,6 +15,7 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
   const [imoveis, setImoveis] = useState<Imovel[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   // Modais
   const [showNovoModal, setShowNovoModal] = useState(false);
@@ -44,6 +45,7 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [avisosList, imovList, unitList] = await Promise.all([
         avisoService.getAvisos(activeUnitId === "Todas" ? undefined : activeUnitId),
@@ -55,6 +57,8 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
       setUnidades(unitList);
     } catch (e) {
       console.error("Erro ao carregar dados de avisos:", e);
+      setAvisos([]);
+      setLoadError("Não foi possível carregar os avisos. Confira a migração patch_avisos.sql e a conexão ao Supabase.");
     } finally {
       setLoading(false);
     }
@@ -141,7 +145,7 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
       await avisoService.updateAviso(aviso.id, { ativo: !aviso.ativo });
       loadData();
     } catch (e) {
-      console.error(e);
+      alert("Não foi possível alterar o aviso: " + (e instanceof Error ? e.message : String((e as {message?: string})?.message || e)));
     }
   };
 
@@ -151,7 +155,7 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
         await avisoService.deleteAviso(id);
         loadData();
       } catch (e) {
-        console.error(e);
+        alert("Não foi possível remover o aviso: " + (e instanceof Error ? e.message : String((e as {message?: string})?.message || e)));
       }
     }
   };
@@ -164,8 +168,13 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
     const [moved] = listCopy.splice(index, 1);
     listCopy.splice(newIdx, 0, moved);
 
-    setAvisos(listCopy);
-    await avisoService.reorderAvisos(listCopy);
+    try {
+      await avisoService.reorderAvisos(listCopy);
+    } catch (e) {
+      alert("Não foi possível reordenar: " + (e instanceof Error ? e.message : String((e as {message?: string})?.message || e)));
+    } finally {
+      await loadData();
+    }
   };
 
   const resetForm = () => {
@@ -321,6 +330,8 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
       </div>
 
       {/* Grid / Lista de Avisos Cadastrados */}
+      <p style={{ color: "rgba(255,255,255,.65)", fontSize: 13, marginBottom: 14 }}>Para criar, editar ou excluir avisos, entre com a conta de marketing na aba Campanha Natal.</p>
+      {loadError && <div role="alert" style={{ color: "#ffb4b4", padding: 12, background: "#421923", borderRadius: 8, marginBottom: 14 }}>{loadError}</div>}
       {loading ? (
         <div style={{ padding: 40, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Carregando avisos...</div>
       ) : avisos.length === 0 ? (
@@ -821,3 +832,4 @@ export function AvisosAdmin({ activeUnitId }: AvisosAdminProps) {
     </div>
   );
 }
+

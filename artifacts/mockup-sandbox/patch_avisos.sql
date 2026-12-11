@@ -1,8 +1,6 @@
--- ========================================================
--- TABELA DE AVISOS & TELÕES - LOPES DIGITAL DISPLAY
--- Execute no SQL Editor do Supabase se desejar persistência em banco.
--- ========================================================
-
+-- Migração idempotente de Avisos & Telões. Preserva todos os registros existentes.
+-- A conta de marketing da campanha também administra avisos.
+BEGIN;
 CREATE TABLE IF NOT EXISTS public.avisos (
     id TEXT PRIMARY KEY,
     titulo TEXT NOT NULL,
@@ -16,49 +14,24 @@ CREATE TABLE IF NOT EXISTS public.avisos (
     ativo BOOLEAN DEFAULT true,
     exibir_placar BOOLEAN DEFAULT true,
     exibir_sinalizacao BOOLEAN DEFAULT true,
-    criado_em TIMESTAMPTZ DEFAULT timezone('utc'::text, now())
+    criado_em TIMESTAMPTZ DEFAULT now()
 );
-
--- Habilitar RLS (Row Level Security)
 ALTER TABLE public.avisos ENABLE ROW LEVEL SECURITY;
-
--- Políticas de acesso público para leitura e escrita pelo dashboard
-CREATE POLICY "Leitura pública de avisos" 
-ON public.avisos FOR SELECT 
-TO public 
-USING (true);
-
-CREATE POLICY "Inserção pública de avisos" 
-ON public.avisos FOR INSERT 
-TO public 
-WITH CHECK (true);
-
-CREATE POLICY "Atualização pública de avisos" 
-ON public.avisos FOR UPDATE 
-TO public 
-USING (true);
-
-CREATE POLICY "Exclusão pública de avisos" 
-ON public.avisos FOR DELETE 
-TO public 
-USING (true);
-
--- Inserir o primeiro aviso oficial (Reunião Geral e Pódio do Mês)
-INSERT INTO public.avisos (id, titulo, subtitulo, imagem_url, unidade_id, ordem, duracao_segundos, ativo, exibir_placar, exibir_sinalizacao)
-VALUES (
-    'aviso-reuniao-geral-07-10',
-    'Reunião Geral & Pódio do Mês',
-    'Terça-feira, 07 de Outubro às 09:00 no Auditório Central',
-    '/comunicados/reuniao-geral-podio.png',
-    'Todas',
-    1,
-    15,
-    true,
-    true,
-    true
-)
-ON CONFLICT (id) DO UPDATE SET
-    titulo = EXCLUDED.titulo,
-    subtitulo = EXCLUDED.subtitulo,
-    imagem_url = EXCLUDED.imagem_url,
-    ativo = EXCLUDED.ativo;
+-- Remove políticas legadas que permitiam gravação sem autenticação.
+DROP POLICY IF EXISTS "Leitura pública de avisos" ON public.avisos;
+DROP POLICY IF EXISTS "Inserção pública de avisos" ON public.avisos;
+DROP POLICY IF EXISTS "Atualização pública de avisos" ON public.avisos;
+DROP POLICY IF EXISTS "Exclusão pública de avisos" ON public.avisos;
+DROP POLICY IF EXISTS avisos_tv_read ON public.avisos;
+DROP POLICY IF EXISTS avisos_marketing_admin ON public.avisos;
+CREATE POLICY avisos_tv_read ON public.avisos FOR SELECT TO anon, authenticated USING (ativo IS TRUE);
+CREATE POLICY avisos_marketing_admin ON public.avisos FOR ALL TO authenticated
+USING ((auth.jwt()->'app_metadata'->>'lopes_campaign_admin') = 'true')
+WITH CHECK ((auth.jwt()->'app_metadata'->>'lopes_campaign_admin') = 'true');
+REVOKE INSERT, UPDATE, DELETE ON public.avisos FROM PUBLIC, anon;
+GRANT SELECT ON public.avisos TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.avisos TO authenticated;
+-- Desativar apenas o comunicado legado vencido (não excluir o histórico).
+UPDATE public.avisos SET ativo = false WHERE id = 'aviso-reuniao-geral-07-10';
+NOTIFY pgrst, 'reload schema';
+COMMIT;

@@ -1,155 +1,59 @@
 import { supabase } from "../lib/supabase";
 import type { Aviso } from "../types/aviso";
-import capaReuniaoGeralPodio from "@/assets/capas/capa-reuniao-geral-podio.png";
+import { selectAvisos, type AvisoDestino } from "./avisoModel";
 
-const STORAGE_KEY = "lopes_avisos_store";
-
-export const DEFAULT_AVISOS: Aviso[] = [
-  {
-    id: "aviso-reuniao-geral-07-10",
-    titulo: "Reunião Geral — Pódio Grupo Lopes",
-    subtitulo: "Amanhã 07/10 às 08h30 no CRECI-GO — Ed. Palácio dos Colibris",
-    imagem_url: capaReuniaoGeralPodio,
-    unidade_id: "Todas",
-    imovel_id: null,
-    ordem: 1,
-    duracao_segundos: 8,
-    ativo: true,
-    exibir_placar: true,
-    exibir_sinalizacao: true,
-    criado_em: new Date().toISOString()
-  }
-];
-
-function getLocalAvisos(): Aviso[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_AVISOS));
-      return DEFAULT_AVISOS;
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_AVISOS));
-      return DEFAULT_AVISOS;
-    }
-    return parsed;
-  } catch (e) {
-    return DEFAULT_AVISOS;
-  }
+const UPDATED_EVENT = "lopes_avisos_updated";
+function updated() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(UPDATED_EVENT));
 }
 
-function setLocalAvisos(list: Aviso[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    // Dispara evento customizado para sincronizar abas do mesmo navegador em tempo real
-    window.dispatchEvent(new CustomEvent("lopes_avisos_updated"));
-  } catch (e) {
-    console.error("Erro ao salvar avisos localmente:", e);
+async function requireMarketing() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (data.session?.user.app_metadata?.lopes_campaign_admin !== true) {
+    throw new Error("Entre com a conta de marketing na aba Campanha Natal para administrar avisos.");
   }
 }
 
 export const avisoService = {
-  getAvisos: async (unidade_id?: string, onlyAtivos = false): Promise<Aviso[]> => {
-    try {
-      const { data, error } = await supabase.from("avisos").select("*").order("ordem", { ascending: true });
-      if (!error && data && data.length > 0) {
-        let result: Aviso[] = data;
-        if (onlyAtivos) {
-          result = result.filter(a => a.ativo);
-        }
-        if (unidade_id && unidade_id !== "Todas") {
-          result = result.filter(a => !a.unidade_id || a.unidade_id === "Todas" || a.unidade_id === unidade_id);
-        }
-        return result.sort((a, b) => a.ordem - b.ordem);
-      }
-    } catch (e) {
-      // Falha silenciosa para fallback
-    }
-
-    let local = getLocalAvisos();
-    if (onlyAtivos) {
-      local = local.filter(a => a.ativo);
-    }
-    if (unidade_id && unidade_id !== "Todas") {
-      local = local.filter(a => !a.unidade_id || a.unidade_id === "Todas" || a.unidade_id === unidade_id);
-    }
-    return local.sort((a, b) => a.ordem - b.ordem);
+  async getAvisos(unidadeId?: string, onlyActive = false, destino?: AvisoDestino): Promise<Aviso[]> {
+    const { data, error } = await supabase.from("avisos").select("*").order("ordem", { ascending: true });
+    if (error) throw error;
+    return selectAvisos((data ?? []) as Aviso[], unidadeId, onlyActive, destino);
   },
 
-  saveAviso: async (aviso: Omit<Aviso, "id" | "criado_em">): Promise<Aviso> => {
-    const newAviso: Aviso = {
-      ...aviso,
-      id: "aviso-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7),
-      criado_em: new Date().toISOString()
-    };
-
-    // Tenta persistir no Supabase
-    try {
-      const { data, error } = await supabase.from("avisos").insert(newAviso).select().single();
-      if (!error && data) {
-        // Atualiza cache local também
-        const local = getLocalAvisos();
-        local.push(data);
-        setLocalAvisos(local);
-        return data;
-      }
-    } catch (e) {}
-
-    // Fallback Local
-    const local = getLocalAvisos();
-    local.push(newAviso);
-    setLocalAvisos(local);
-    return newAviso;
+  async saveAviso(aviso: Omit<Aviso, "id" | "criado_em">): Promise<Aviso> {
+    await requireMarketing();
+    const { data, error } = await supabase.from("avisos").insert({
+      ...aviso, id: "aviso-" + crypto.randomUUID(), criado_em: new Date().toISOString()
+    }).select().single();
+    if (error) throw error;
+    updated();
+    return data as Aviso;
   },
 
-  updateAviso: async (id: string, patch: Partial<Aviso>): Promise<Aviso> => {
-    // Tenta Supabase
-    try {
-      const { data, error } = await supabase.from("avisos").update(patch).eq("id", id).select().single();
-      if (!error && data) {
-        const local = getLocalAvisos();
-        const idx = local.findIndex(a => a.id === id);
-        if (idx >= 0) {
-          local[idx] = { ...local[idx], ...data };
-          setLocalAvisos(local);
-        }
-        return data;
-      }
-    } catch (e) {}
+  async updateAviso(id: string, patch: Partial<Aviso>): Promise<Aviso> {
+    await requireMarketing();
+    const { data, error } = await supabase.from("avisos").update(patch).eq("id", id).select().single();
+    if (error) throw error;
+    updated();
+    return data as Aviso;
+  },
 
-    // Fallback Local
-    const local = getLocalAvisos();
-    const idx = local.findIndex(a => a.id === id);
-    if (idx >= 0) {
-      local[idx] = { ...local[idx], ...patch };
-      setLocalAvisos(local);
-      return local[idx];
+  async deleteAviso(id: string): Promise<void> {
+    await requireMarketing();
+    const { data, error } = await supabase.from("avisos").delete().eq("id", id).select("id");
+    if (error) throw error;
+    if (!data?.length) throw new Error("O aviso não foi encontrado ou sua conta não possui permissão para removê-lo.");
+    updated();
+  },
+
+  async reorderAvisos(reordered: Aviso[]): Promise<void> {
+    await requireMarketing();
+    for (const [index, item] of reordered.entries()) {
+      const { error } = await supabase.from("avisos").update({ ordem: index + 1 }).eq("id", item.id).select("id").single();
+      if (error) throw error;
     }
-    throw new Error("Aviso não encontrado");
-  },
-
-  deleteAviso: async (id: string): Promise<void> => {
-    try {
-      await supabase.from("avisos").delete().eq("id", id);
-    } catch (e) {}
-
-    const local = getLocalAvisos().filter(a => a.id !== id);
-    setLocalAvisos(local);
-  },
-
-  reorderAvisos: async (reordered: Aviso[]): Promise<void> => {
-    const updated = reordered.map((a, index) => ({
-      ...a,
-      ordem: index + 1
-    }));
-    setLocalAvisos(updated);
-
-    // Tenta atualizar no Supabase em lote
-    try {
-      for (const item of updated) {
-        await supabase.from("avisos").update({ ordem: item.ordem }).eq("id", item.id);
-      }
-    } catch (e) {}
+    updated();
   }
 };

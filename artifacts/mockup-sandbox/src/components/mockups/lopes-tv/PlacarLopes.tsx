@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import faviconLopes from "@/assets/favicon-lopes.png";
 import logoBranca from "@/assets/logo-branca.png";
 import logoPreta from "@/assets/logo-preta.png";
@@ -9,10 +9,8 @@ import capaRankingPastas from "@/assets/capas/capa-ranking-pastas.png";
 import capaPodio from "@/assets/capas/capa-podio.png";
 import capaDigital from "@/assets/capas/capa-digital.png";
 import capaSignature from "@/assets/capas/capa-signature.png";
-import capaReuniaoGeralPodio from "@/assets/capas/capa-reuniao-geral-podio.png";
 import { placarService } from "@/services/placarService";
-import { avisoService } from "@/services/avisoService";
-import type { Aviso } from "@/types/aviso";
+import { useAvisos } from "@/hooks/useAvisos";
 import type { Pasta, RankingPastaEntry, Pessoa, RankingEntry, ProgressaoCarreira } from "@/types/placar";
 import { SlideReconhecimento } from "./SlideReconhecimento";
 import { SlideProgressaoSignature } from "./SlideProgressaoSignature";
@@ -628,9 +626,20 @@ let cachedUnitInfo: UnitInfo | null = null;
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
 export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, standalone = true }: { activeUnitId?: string; onFinishedCycle?: () => void; standalone?: boolean; }) {
-  const [slides, setSlides] = useState<Slide[]>(cachedSlides || []);
+  const [baseSlides, setSlides] = useState<Slide[]>(cachedSlides || []);
+  const { avisos } = useAvisos(propActiveUnitId, "placar");
+  const slides = useMemo<Slide[]>(() => {
+    const notices: SlideCapa[] = avisos.map(aviso => ({
+      id: `aviso-${aviso.id}`, type: "capa", category: "Metas Lopes",
+      title: aviso.titulo, imageUrl: aviso.imagem_url
+    }));
+    const base = baseSlides.filter(s => !s.id.startsWith("aviso-") && s.id !== "anuncio-reuniao-geral-podio");
+    const insertion = base[0]?.type === "meta" ? 1 : 0;
+    return [...base.slice(0, insertion), ...notices, ...base.slice(insertion)];
+  }, [baseSlides, avisos]);
   const [unitInfo, setUnitInfo] = useState<UnitInfo>(cachedUnitInfo || FALLBACK_UNIT);
   const [slideIdx, setSlideIdx] = useState(0);
+  useEffect(() => { if (slideIdx >= slides.length) setSlideIdx(0); }, [slideIdx, slides.length]);
   const [key, setKey] = useState(0);
   const [loading, setLoading] = useState(!cachedSlides);
   const INTERVAL = 8000;
@@ -646,7 +655,7 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
       setLoading(true);
     }
     try {
-      const [config, pv, pastas, progressoes, avisosAtivos] = await Promise.all([
+      const [config, pv, pastas, progressoes] = await Promise.all([
         placarService.getConfig("lopes").catch(err => {
           console.error("Falha ao carregar config na TV:", err);
           return null;
@@ -662,10 +671,6 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
         placarService.getProgressoes().catch(err => {
           console.error("Falha ao carregar progressões na TV:", err);
           return [];
-        }),
-        avisoService.getAvisos(propActiveUnitId, true).catch(err => {
-          console.error("Falha ao carregar avisos na TV:", err);
-          return [] as Aviso[];
         })
       ]);
 
@@ -696,28 +701,6 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
             metaNum: Number(config.meta_mensal_valor),
             periodo: config.meta_mensal_periodo || "MÊS ATUAL",
             showBox: false,
-          });
-        }
-
-        // Slides Oficiais de Avisos & Comunicados (Gerenciados flexivelmente pelo Admin)
-        if (Array.isArray(avisosAtivos) && avisosAtivos.length > 0) {
-          avisosAtivos.forEach(aviso => {
-            generated.push({
-              id: `aviso-${aviso.id}`,
-              type: "capa",
-              category: "Metas Lopes",
-              title: aviso.titulo,
-              imageUrl: aviso.imagem_url
-            });
-          });
-        } else {
-          // Fallback garantido
-          generated.push({
-            id: "anuncio-reuniao-geral-podio",
-            type: "capa",
-            category: "Metas Lopes",
-            title: "Reunião Geral - Pódio Grupo Lopes",
-            imageUrl: capaReuniaoGeralPodio
           });
         }
 
@@ -1139,4 +1122,5 @@ export function PlacarLopes({ activeUnitId: propActiveUnitId, onFinishedCycle, s
     </>
   );
 }
+
 
